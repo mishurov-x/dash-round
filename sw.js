@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dash-round-v4';
+const CACHE_NAME = 'dash-round-v7';
 const ASSETS = [
   './',
   './index.html',

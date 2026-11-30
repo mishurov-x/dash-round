@@ -25,6 +25,7 @@ const CHARACTERISTIC_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
 
 let bluetoothDevice = null;
 let bluetoothCharacteristic = null;
+let bleWriteQueue = Promise.resolve();
 
 let deviceOn = false;
 let currentWorkMode = 'BOOT';
@@ -34,6 +35,8 @@ let batteryCharge = 0;
 let brightness = 255;
 let soundEnabled = true;
 let resetTimer = null;
+let reactionButtonTimer = null;
+let alarmButtonTimer = null;
 
 const interactionToggle = document.getElementById('interaction-toggle');
 const emotionToggle = document.getElementById('emotion-toggle');
@@ -97,9 +100,13 @@ async function sendControl(command) {
     logToConsole("Не отправлено (нет BLE): " + command, true);
     return;
   }
+  const characteristic = bluetoothCharacteristic;
+  const write = bleWriteQueue.then(() =>
+    characteristic.writeValue(new TextEncoder().encode(command))
+  );
+  bleWriteQueue = write.catch(() => {});
   try {
-    const encoder = new TextEncoder();
-    await bluetoothCharacteristic.writeValue(encoder.encode(command));
+    await write;
     logToConsole("Отправлено: " + command);
   } catch (e) {
     logToConsole("Ошибка отправки: " + e, true);
@@ -199,7 +206,16 @@ function updateCompanionCards() {
 interactionToggle.addEventListener('click', () => {
   if (!deviceOn) return;
   interactionOn = !interactionOn;
-  if (interactionOn) emotionOn = false;
+  if (interactionOn) {
+    if (emotionOn) sendControl('ACCEL:OFF');
+    emotionOn = false;
+    sendControl('INTERACT:ON');
+  } else {
+    sendControl('INTERACT:OFF');
+    sendControl('ALARM:OFF');
+    clearTimeout(reactionButtonTimer);
+    clearTimeout(alarmButtonTimer);
+  }
   updateCompanionCards();
   playSound('click');
 });
@@ -207,7 +223,16 @@ interactionToggle.addEventListener('click', () => {
 emotionToggle.addEventListener('click', () => {
   if (!deviceOn) return;
   emotionOn = !emotionOn;
-  if (emotionOn) interactionOn = false;
+  if (emotionOn) {
+    if (interactionOn) {
+      sendControl('INTERACT:OFF');
+      sendControl('ALARM:OFF');
+    }
+    interactionOn = false;
+    sendControl('ACCEL:ON');
+  } else {
+    sendControl('ACCEL:OFF');
+  }
   updateCompanionCards();
   playSound('click');
 });
@@ -216,13 +241,33 @@ document.querySelectorAll('#interaction-btns .emotion-btn, #emotion-btns .emotio
   btn.addEventListener('click', function () {
     if (!deviceOn) return;
     const wasActive = this.classList.contains('active');
-    this.parentElement.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
-    if (!wasActive) {
-      this.classList.add('active');
-    }
     const cmd = this.getAttribute('data-cmd');
-    if (cmd) {
-      sendControl(cmd);
+
+    if (cmd === 'ALARM:ON') {
+      clearTimeout(alarmButtonTimer);
+      if (wasActive) {
+        this.classList.remove('active');
+        sendControl('ALARM:OFF');
+      } else {
+        this.parentElement.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        sendControl('ALARM:ON');
+        alarmButtonTimer = setTimeout(() => this.classList.remove('active'), 10000);
+      }
+    } else if (cmd === 'REACTION:IRRITABLE' || cmd === 'REACTION:AGGRESSION') {
+      clearTimeout(reactionButtonTimer);
+      this.parentElement.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
+      if (wasActive) {
+        sendControl('REACTION:STOP');
+      } else {
+        this.classList.add('active');
+        sendControl(cmd);
+        reactionButtonTimer = setTimeout(() => this.classList.remove('active'), cmd.endsWith('IRRITABLE') ? 900 : 1800);
+      }
+    } else {
+      this.parentElement.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
+      if (!wasActive) this.classList.add('active');
+      if (cmd) sendControl(cmd);
     }
     playSound('click');
   });
@@ -269,6 +314,8 @@ function togglePower() {
 
   interactionOn = false;
   emotionOn = false;
+  clearTimeout(reactionButtonTimer);
+  clearTimeout(alarmButtonTimer);
   document.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
 
   if (deviceOn) {
@@ -311,6 +358,13 @@ function applyWorkModeView(mode) {
 
 function switchWorkMode(mode, el) {
   if (!deviceOn) return;
+  if (mode === 'BOOT' || mode === 'RUN') {
+    interactionOn = false;
+    emotionOn = false;
+    clearTimeout(reactionButtonTimer);
+    clearTimeout(alarmButtonTimer);
+    updateCompanionCards();
+  }
   currentWorkMode = mode;
   syncWorkModeHighlight();
   applyWorkModeView(mode);
@@ -319,8 +373,6 @@ function switchWorkMode(mode, el) {
     sendControl('MODE:BOOT');
   } else if (mode === 'RUN') {
     sendControl('MODE:RUN');
-  } else if (mode === 'TEST') {
-    sendControl('MODE:TEST');
   }
   playSound('click');
 }
