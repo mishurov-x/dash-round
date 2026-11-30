@@ -262,7 +262,7 @@ document.querySelectorAll('#interaction-btns .emotion-btn, #emotion-btns .emotio
       } else {
         this.classList.add('active');
         sendControl(cmd);
-        reactionButtonTimer = setTimeout(() => this.classList.remove('active'), cmd.endsWith('IRRITABLE') ? 5000 : 6000);
+        reactionButtonTimer = setTimeout(() => this.classList.remove('active'), 5000);
       }
     } else {
       this.parentElement.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
