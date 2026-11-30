@@ -207,7 +207,7 @@ interactionToggle.addEventListener('click', () => {
   if (!deviceOn) return;
   interactionOn = !interactionOn;
   if (interactionOn) {
-    if (emotionOn) sendControl('ACCEL:OFF');
+    sendControl('ACCEL:OFF');
     emotionOn = false;
     sendControl('INTERACT:ON');
   } else {
