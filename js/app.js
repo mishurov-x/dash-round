@@ -497,6 +497,13 @@ function updateBrightnessSliderUI(val) {
 }
 
 let draggingBrightness = false;
+let brightnessSendTimer = null;
+
+function sendBrightnessNow() {
+  clearTimeout(brightnessSendTimer);
+  brightnessSendTimer = null;
+  sendControl('BRIGHT:' + brightness);
+}
 
 function handleBrightnessPointer(clientX) {
   if (!deviceOn || !brightnessSlider) return;
@@ -505,7 +512,8 @@ function handleBrightnessPointer(clientX) {
   const ratio = Math.max(0, Math.min(1, ((clientX - rect.left) / scale) / brightnessSlider.offsetWidth));
   brightness = Math.max(0, Math.min(255, Math.round(ratio * 255)));
   updateBrightnessSliderUI(brightness);
-  sendControl('BRIGHT:' + brightness);
+  clearTimeout(brightnessSendTimer);
+  brightnessSendTimer = setTimeout(sendBrightnessNow, 40);
 }
 
 brightnessSlider.addEventListener('pointerdown', (e) => {
@@ -522,6 +530,7 @@ brightnessSlider.addEventListener('pointermove', (e) => {
 
 brightnessSlider.addEventListener('pointerup', () => {
   draggingBrightness = false;
+  if (brightnessSendTimer) sendBrightnessNow();
 });
 
 // Errors
