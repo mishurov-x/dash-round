@@ -37,7 +37,6 @@ let soundEnabled = true;
 let resetTimer = null;
 let reactionButtonTimer = null;
 let alarmButtonTimer = null;
-let batterySendTimer = null;
 
 const interactionToggle = document.getElementById('interaction-toggle');
 const emotionToggle = document.getElementById('emotion-toggle');
@@ -263,7 +262,7 @@ document.querySelectorAll('#interaction-btns .emotion-btn, #emotion-btns .emotio
       } else {
         this.classList.add('active');
         sendControl(cmd);
-        reactionButtonTimer = setTimeout(() => this.classList.remove('active'), cmd.endsWith('IRRITABLE') ? 900 : 4000);
+        reactionButtonTimer = setTimeout(() => this.classList.remove('active'), cmd.endsWith('IRRITABLE') ? 5000 : 6000);
       }
     } else {
       this.parentElement.querySelectorAll('.emotion-btn').forEach(b => b.classList.remove('active'));
@@ -310,8 +309,6 @@ function syncWorkModeHighlight() {
 
 function togglePower() {
   deviceOn = !deviceOn;
-  clearTimeout(batterySendTimer);
-  batterySendTimer = null;
   const knob = document.getElementById('powerKnob');
   const mainContent = document.getElementById('mainContent');
 
@@ -454,11 +451,6 @@ function setBootPreset(val, btnEl) {
 }
 
 let draggingBattery = false;
-function sendBatteryNow() {
-  clearTimeout(batterySendTimer);
-  batterySendTimer = null;
-  sendControl('BAT:' + batteryCharge);
-}
 
 function handleBatteryPointer(clientX) {
   if (!deviceOn || !batterySlider) return;
@@ -467,8 +459,6 @@ function handleBatteryPointer(clientX) {
   const ratio = Math.max(0, Math.min(1, ((clientX - rect.left) / scale) / batterySlider.offsetWidth));
   const rounded = Math.round(ratio * 100);
   updateBatteryVisuals(rounded, true, false);
-  clearTimeout(batterySendTimer);
-  batterySendTimer = setTimeout(sendBatteryNow, 40);
 }
 
 batterySlider.addEventListener('pointerdown', (e) => {
@@ -485,7 +475,12 @@ batterySlider.addEventListener('pointermove', (e) => {
 
 batterySlider.addEventListener('pointerup', () => {
   draggingBattery = false;
-  if (batterySendTimer) sendBatteryNow();
+  if (deviceOn) sendControl('BAT:' + batteryCharge);
+});
+
+batterySlider.addEventListener('pointercancel', () => {
+  draggingBattery = false;
+  if (deviceOn) sendControl('BAT:' + batteryCharge);
 });
 
 // Brightness slider
@@ -507,13 +502,6 @@ function updateBrightnessSliderUI(val) {
 }
 
 let draggingBrightness = false;
-let brightnessSendTimer = null;
-
-function sendBrightnessNow() {
-  clearTimeout(brightnessSendTimer);
-  brightnessSendTimer = null;
-  sendControl('BRIGHT:' + brightness);
-}
 
 function handleBrightnessPointer(clientX) {
   if (!deviceOn || !brightnessSlider) return;
@@ -522,8 +510,6 @@ function handleBrightnessPointer(clientX) {
   const ratio = Math.max(0, Math.min(1, ((clientX - rect.left) / scale) / brightnessSlider.offsetWidth));
   brightness = Math.max(0, Math.min(255, Math.round(ratio * 255)));
   updateBrightnessSliderUI(brightness);
-  clearTimeout(brightnessSendTimer);
-  brightnessSendTimer = setTimeout(sendBrightnessNow, 40);
 }
 
 brightnessSlider.addEventListener('pointerdown', (e) => {
@@ -540,7 +526,12 @@ brightnessSlider.addEventListener('pointermove', (e) => {
 
 brightnessSlider.addEventListener('pointerup', () => {
   draggingBrightness = false;
-  if (brightnessSendTimer) sendBrightnessNow();
+  if (deviceOn) sendControl('BRIGHT:' + brightness);
+});
+
+brightnessSlider.addEventListener('pointercancel', () => {
+  draggingBrightness = false;
+  if (deviceOn) sendControl('BRIGHT:' + brightness);
 });
 
 // Errors
